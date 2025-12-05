@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能视频监控 WebSocket 测试</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Microsoft YaHei', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container { 
+            max-width: 1400px; 
+            margin: 0 auto; 
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 { font-size: 28px; margin-bottom: 10px; }
+        .header p { opacity: 0.9; font-size: 14px; }
+        
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; }
+        
+        .panel {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+        }
+        .panel h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .status {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ccc;
+            animation: pulse 2s infinite;
+        }
+        .status.connected { background: #4caf50; }
+        .status.disconnected { background: #f44336; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+            flex: 1;
+            min-width: 120px;
+        }
+        .btn-connect {
+            background: #4caf50;
+            color: white;
+        }
+        .btn-connect:hover { background: #45a049; }
+        .btn-disconnect {
+            background: #f44336;
+            color: white;
+        }
+        .btn-disconnect:hover { background: #da190b; }
+        .btn-clear {
+            background: #ff9800;
+            color: white;
+        }
+        .btn-clear:hover { background: #e68900; }
+        
+        .log-area {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 6px;
+            height: 300px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 5px;
+            border-left: 3px solid transparent;
+        }
+        .log-success { border-color: #4caf50; color: #4caf50; }
+        .log-error { border-color: #f44336; color: #f44336; }
+        .log-info { border-color: #2196f3; color: #2196f3; }
+        .log-warning { border-color: #ff9800; color: #ff9800; }
+        
+        .video-frame {
+            width: 100%;
+            height: 400px;
+            background: #000;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #888;
+            font-size: 14px;
+            position: relative;
+            overflow: hidden;
+        }
+        .video-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .alert-box {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 6px;
+            padding: 15px;
+            margin-top: 10px;
+            display: none;
+        }
+        .alert-box.show { display: block; }
+        .alert-box.danger {
+            background: #f8d7da;
+            border-color: #f44336;
+        }
+        .timestamp {
+            font-size: 11px;
+            opacity: 0.6;
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎥 智能视频监控预警系统</h1>
+            <p>WebSocket 实时推送测试 | http://localhost:16532</p>
+        </div>
+
+        <div class="grid">
+            <!-- 预警消息面板 -->
+            <div class="panel">
+                <h2>
+                    <span class="status" id="alertStatus"></span>
+                    预警消息推送 (/alerts)
+                </h2>
+                <div class="controls">
+                    <button class="btn-connect" onclick="connectAlerts()">连接</button>
+                    <button class="btn-disconnect" onclick="disconnectAlerts()">断开</button>
+                    <button class="btn-clear" onclick="clearAlertLog()">清空日志</button>
+                </div>
+                <div class="log-area" id="alertLog">
+                    <div class="log-info">等待连接...</div>
+                </div>
+                <div class="alert-box" id="alertBox"></div>
+            </div>
+
+            <!-- 视频帧推送面板 -->
+            <div class="panel">
+                <h2>
+                    <span class="status" id="videoStatus"></span>
+                    视频帧推送 (/video_feed)
+                </h2>
+                <div class="controls">
+                    <button class="btn-connect" onclick="connectVideo()">连接</button>
+                    <button class="btn-disconnect" onclick="disconnectVideo()">断开</button>
+                </div>
+                <div class="video-frame" id="videoFrame">
+                    等待视频流...
+                </div>
+                <div style="margin-top: 10px; font-size: 12px; color: #666;">
+                    帧计数: <span id="frameCount">0</span> | 
+                    帧率: <span id="fps">0</span> fps
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let alertWs = null;
+        let videoWs = null;
+        let frameCount = 0;
+        let lastFrameTime = Date.now();
+        let fpsInterval = null;
+
+        // 时间戳格式化
+        function getTimestamp() {
+            const now = new Date();
+            return now.toTimeString().split(' ')[0];
+        }
+
+        // 日志输出
+        function log(message, type = 'info', target = 'alertLog') {
+            const logArea = document.getElementById(target);
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            entry.innerHTML = `<span class="timestamp">[${getTimestamp()}]</span>${message}`;
+            logArea.appendChild(entry);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        // 连接预警 WebSocket
+        function connectAlerts() {
+            if (alertWs && alertWs.readyState === WebSocket.OPEN) {
+                log('已经连接，无需重复连接', 'warning');
+                return;
+            }
+
+            log('正在连接预警推送服务...', 'info');
+            alertWs = new WebSocket('ws://localhost:16532/alerts');
+
+            alertWs.onopen = () => {
+                document.getElementById('alertStatus').className = 'status connected';
+                log('✅ 预警推送已连接', 'success');
+            };
+
+            alertWs.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    log(`📥 收到预警消息: ${JSON.stringify(data, null, 2)}`, 'warning');
+                    
+                    // 显示预警框
+                    const alertBox = document.getElementById('alertBox');
+                    alertBox.className = 'alert-box show';
+                    if (data.alert && data.alert.includes('请注意')) {
+                        alertBox.className = 'alert-box show danger';
+                    }
+                    alertBox.innerHTML = `
+                        <strong>⚠️ 异常预警</strong><br>
+                        时间: ${data.timestamp || '未知'}<br>
+                        内容: ${data.alert || '无'}<br>
+                        ${data.video_file_name ? `视频: ${data.video_file_name}` : ''}
+                    `;
+                } catch (e) {
+                    log(`📥 收到消息: ${event.data}`, 'info');
+                }
+            };
+
+            alertWs.onerror = (error) => {
+                log('❌ 连接错误: ' + error, 'error');
+                document.getElementById('alertStatus').className = 'status disconnected';
+            };
+
+            alertWs.onclose = () => {
+                log('🔌 预警推送已断开', 'info');
+                document.getElementById('alertStatus').className = 'status disconnected';
+            };
+        }
+
+        // 断开预警 WebSocket
+        function disconnectAlerts() {
+            if (alertWs) {
+                alertWs.close();
+                alertWs = null;
+                log('已主动断开连接', 'info');
+            }
+        }
+
+        // 清空预警日志
+        function clearAlertLog() {
+            document.getElementById('alertLog').innerHTML = '';
+            document.getElementById('alertBox').className = 'alert-box';
+        }
+
+        // 连接视频 WebSocket
+        function connectVideo() {
+            if (videoWs && videoWs.readyState === WebSocket.OPEN) {
+                log('视频流已连接，无需重复', 'warning', 'alertLog');
+                return;
+            }
+
+            log('正在连接视频流...', 'info');
+            console.log('[DEBUG] 开始连接 ws://localhost:16532/video_feed');
+            videoWs = new WebSocket('ws://localhost:16532/video_feed');
+            videoWs.binaryType = 'arraybuffer';
+
+            frameCount = 0;
+            const videoFrame = document.getElementById('videoFrame');
+            
+            // 创建 img 元素
+            let img = videoFrame.querySelector('img');
+            if (!img) {
+                img = document.createElement('img');
+                videoFrame.innerHTML = '';
+                videoFrame.appendChild(img);
+            }
+
+            videoWs.onopen = () => {
+                document.getElementById('videoStatus').className = 'status connected';
+                log('✅ 视频流已连接，等待第一帧...', 'success');
+                console.log('[DEBUG] WebSocket 已连接，binaryType:', videoWs.binaryType);
+                videoFrame.innerHTML = '';
+                videoFrame.appendChild(img);
+                img.alt = '等待视频帧...';
+                
+                // 开始计算帧率
+                lastFrameTime = Date.now();
+                if (fpsInterval) clearInterval(fpsInterval);
+                fpsInterval = setInterval(() => {
+                    const elapsed = (Date.now() - lastFrameTime) / 1000;
+                    const fps = elapsed > 0 ? (frameCount / elapsed).toFixed(1) : '0';
+                    document.getElementById('fps').textContent = fps;
+                }, 1000);
+            };
+
+            videoWs.onmessage = (event) => {
+                frameCount++;
+                document.getElementById('frameCount').textContent = frameCount;
+                
+                if (frameCount === 1) {
+                    console.log('[DEBUG] 收到第一帧，数据类型:', event.data.constructor.name, '大小:', event.data.byteLength, 'bytes');
+                    log('📥 收到第一帧数据', 'success');
+                }
+                
+                try {
+                    // 将二进制数据转换为 Blob 并显示
+                    const blob = new Blob([event.data], { type: 'image/jpeg' });
+                    const url = URL.createObjectURL(blob);
+                    
+                    img.onload = () => {
+                        if (frameCount === 1) {
+                            console.log('[DEBUG] 首帧成功渲染，尺寸:', img.naturalWidth, 'x', img.naturalHeight);
+                        }
+                        URL.revokeObjectURL(url);
+                    };
+                    img.onerror = (e) => {
+                        console.error('[ERROR] 图片加载失败:', e);
+                        log('❌ 帧解码失败', 'error');
+                    };
+                    img.src = url;
+                } catch (e) {
+                    console.error('[ERROR] Blob 转换失败:', e);
+                    log('❌ 数据处理异常: ' + e.message, 'error');
+                }
+            };
+
+            videoWs.onerror = (error) => {
+                console.error('[ERROR] WebSocket 错误:', error);
+                log('❌ 视频流连接错误，请检查服务是否运行', 'error');
+                document.getElementById('videoStatus').className = 'status disconnected';
+            };
+
+            videoWs.onclose = (event) => {
+                console.log('[DEBUG] WebSocket 关闭, code:', event.code, 'reason:', event.reason);
+                log(`🔌 视频流已断开 (code: ${event.code})`, 'info');
+                document.getElementById('videoStatus').className = 'status disconnected';
+                if (fpsInterval) {
+                    clearInterval(fpsInterval);
+                    fpsInterval = null;
+                }
+                videoFrame.innerHTML = '视频流已断开';
+            };
+        }
+
+        // 断开视频 WebSocket
+        function disconnectVideo() {
+            if (videoWs) {
+                videoWs.close();
+                videoWs = null;
+                log('已主动断开视频流', 'info');
+                if (fpsInterval) {
+                    clearInterval(fpsInterval);
+                    fpsInterval = null;
+                }
+            }
+        }
+
+        // 页面关闭时清理
+        window.addEventListener('beforeunload', () => {
+            if (alertWs) alertWs.close();
+            if (videoWs) videoWs.close();
+        });
+
+        // 自动连接
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                log('页面加载完成，可点击"连接"按钮测试 WebSocket', 'info');
+            }, 500);
+        });
+    </script>
+</body>
+</html>

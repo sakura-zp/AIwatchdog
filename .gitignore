@@ -1,0 +1,42 @@
+# Python cache and compiled files
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments and local env files
+.venv/
+venv/
+env/
+.env
+.env.*
+
+# IDE/editor settings
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+code.log
+
+# Test/coverage/build artifacts
+.pytest_cache/
+.coverage
+coverage.xml
+build/
+dist/
+*.egg-info/
+
+# OS-specific junk
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# Project runtime/generated data
+chroma_db/
+video_warning/
+archive/
+video_histroy_info.txt
+
+# Node (if present)
+node_modules/

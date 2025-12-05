@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能监控大屏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: #0a0e27;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: flex;
+            height: 100vh;
+            padding: 10px;
+            gap: 10px;
+        }
+        
+        /* 左侧面板 */
+        .left-panel {
+            width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        /* 预警列表 */
+        .alert-section {
+            flex: 1;
+            background: linear-gradient(135deg, #1a1f3a 0%, #0f1425 100%);
+            border: 1px solid #2a3f5f;
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #3a5a7a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .section-title .icon {
+            width: 24px;
+            height: 24px;
+            background: linear-gradient(135deg, #ff6b6b, #ff8e53);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+        
+        .alert-list {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+        
+        .alert-item {
+            background: rgba(255, 107, 107, 0.1);
+            border-left: 3px solid #ff6b6b;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .alert-item.warning {
+            background: rgba(255, 193, 7, 0.1);
+            border-left-color: #ffc107;
+        }
+        
+        .alert-item.info {
+            background: rgba(33, 150, 243, 0.1);
+            border-left-color: #2196f3;
+        }
+        
+        .alert-time {
+            font-size: 11px;
+            color: #888;
+            margin-bottom: 5px;
+        }
+        
+        .alert-content {
+            font-size: 13px;
+            line-height: 1.6;
+            color: #e0e0e0;
+        }
+        
+        .alert-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background: #ff6b6b;
+            border-radius: 10px;
+            font-size: 11px;
+            margin-right: 5px;
+        }
+        
+        /* RAG问答 */
+        .rag-section {
+            height: 320px;
+            background: linear-gradient(135deg, #1a1f3a 0%, #0f1425 100%);
+            border: 1px solid #2a3f5f;
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 10px;
+            padding: 10px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 4px;
+        }
+        
+        .message {
+            margin-bottom: 12px;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .message.user {
+            text-align: right;
+        }
+        
+        .message-bubble {
+            display: inline-block;
+            max-width: 80%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        
+        .message.user .message-bubble {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .message.assistant .message-bubble {
+            background: rgba(255,255,255,0.08);
+            color: #e0e0e0;
+        }
+        
+        .chat-input-area {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .chat-input {
+            flex: 1;
+            padding: 10px 14px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid #3a5a7a;
+            border-radius: 20px;
+            color: white;
+            font-size: 13px;
+            outline: none;
+            transition: all 0.3s;
+        }
+        
+        .chat-input:focus {
+            background: rgba(255,255,255,0.08);
+            border-color: #667eea;
+        }
+        
+        .chat-send-btn {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 20px;
+            color: white;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        .chat-send-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .chat-send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* 右侧视频区 */
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 15px 20px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+        
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4caf50;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .video-container {
+            flex: 1;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            border: 1px solid #2a3f5f;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .main-video {
+            flex: 2;
+            position: relative;
+            background: #000;
+        }
+        
+        .video-frame {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000;
+            display: none;
+        }
+        
+        .video-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: #666;
+            font-size: 16px;
+        }
+        
+        .alert-videos {
+            flex: 1;
+            background: rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            overflow-y: auto;
+        }
+        
+        .alert-videos-title {
+            font-size: 14px;
+            color: #888;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #2a3f5f;
+        }
+        
+        .alert-video-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .alert-video-item {
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 2px solid transparent;
+        }
+        
+        .alert-video-item:hover {
+            border-color: #667eea;
+            transform: scale(1.02);
+        }
+        
+        .alert-video-item.active {
+            border-color: #ff6b6b;
+        }
+        
+        .alert-video-item video {
+            width: 100%;
+            display: block;
+            background: #000;
+        }
+        
+        .alert-video-info {
+            background: rgba(0,0,0,0.7);
+            padding: 6px 8px;
+            font-size: 11px;
+            color: #ccc;
+        }
+        
+        .alert-video-time {
+            color: #ff6b6b;
+            font-weight: bold;
+        }
+        
+        .no-alert-videos {
+            text-align: center;
+            color: #666;
+            font-size: 13px;
+            padding: 20px;
+        }
+        
+        .video-overlay {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.7);
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .video-stats {
+            background: linear-gradient(135deg, #1a1f3a 0%, #0f1425 100%);
+            border: 1px solid #2a3f5f;
+            border-radius: 8px;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-around;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #888;
+        }
+        
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+            border-radius: 3px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(102, 126, 234, 0.5);
+            border-radius: 3px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(102, 126, 234, 0.7);
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧面板 -->
+        <div class="left-panel">
+            <!-- 预警信息 -->
+            <div class="alert-section">
+                <div class="section-title">
+                    <span class="icon">⚠</span>
+                    监控发现异常告警
+                </div>
+                <div class="alert-list" id="alertList">
+                    <div class="alert-item info">
+                        <div class="alert-time">系统启动</div>
+                        <div class="alert-content">
+                            <span class="alert-badge" style="background:#2196f3">INFO</span>
+                            等待监控数据接入...
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- RAG问答 -->
+            <div class="rag-section">
+                <div class="section-title">
+                    <span class="icon">💬</span>
+                    智能问答
+                </div>
+                <div class="chat-messages" id="chatMessages">
+                    <div class="message assistant">
+                        <div class="message-bubble">
+                            您好！我是智能监控助手，可以帮您查询历史监控记录、分析异常事件。请问有什么需要帮助的？
+                        </div>
+                    </div>
+                </div>
+                <div class="chat-input-area">
+                    <input 
+                        type="text" 
+                        class="chat-input" 
+                        id="chatInput" 
+                        placeholder="输入问题，如：今天有哪些异常事件？"
+                        onkeypress="if(event.key==='Enter') sendMessage()"
+                    >
+                    <button class="chat-send-btn" onclick="sendMessage()" id="sendBtn">
+                        发送
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 右侧视频区 -->
+        <div class="right-panel">
+            <div class="header">
+                <h1>🎥 智能监控大屏</h1>
+                <div class="status-indicator">
+                    <span class="status-dot"></span>
+                    <span id="statusText">系统运行中</span>
+                </div>
+            </div>
+            
+            <div class="video-container">
+                <div class="main-video">
+                    <canvas class="video-frame" id="videoCanvas"></canvas>
+                    <div class="video-placeholder" id="videoPlaceholder">
+                        <div style="font-size: 48px; margin-bottom: 10px;">📹</div>
+                        <div>等待视频流连接...</div>
+                    </div>
+                    <div class="video-overlay">
+                        <span>帧率:</span>
+                        <span id="fpsDisplay">0</span>
+                        <span>fps</span>
+                    </div>
+                </div>
+                <div class="alert-videos">
+                    <div class="alert-videos-title">⚠️ 异常视频片段</div>
+                    <div class="alert-video-list" id="alertVideoList">
+                        <div class="no-alert-videos">
+                            暂无异常视频
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="video-stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="alertCount">0</div>
+                    <div class="stat-label">今日告警</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="frameCount">0</div>
+                    <div class="stat-label">处理帧数</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="analysisCount">0</div>
+                    <div class="stat-label">分析次数</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="uptime">00:00:00</div>
+                    <div class="stat-label">运行时长</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let alertWs = null;
+        let videoWs = null;
+        let frameCount = 0;
+        let alertCount = 0;
+        let analysisCount = 0;
+        let startTime = Date.now();
+        let lastFrameTime = Date.now();
+        let fpsCounter = 0;
+
+        // WebSocket 连接配置
+        const WS_ALERT_URL = 'ws://localhost:16532/alerts';
+        const WS_VIDEO_URL = 'ws://localhost:16532/video_feed';
+
+        // 初始化
+        window.onload = function() {
+            connectAlerts();
+            connectVideo();
+            startUptimeCounter();
+            updateFPS();
+        };
+
+        // 连接预警 WebSocket
+        function connectAlerts() {
+            console.log('连接预警服务...');
+            alertWs = new WebSocket(WS_ALERT_URL);
+
+            alertWs.onopen = () => {
+                console.log('✅ 预警服务已连接');
+                updateStatus('预警服务已连接', true);
+            };
+
+            alertWs.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    console.log('收到预警:', data);
+                    addAlert(data);
+                } catch (e) {
+                    console.error('预警数据解析失败:', e);
+                }
+            };
+
+            alertWs.onerror = (error) => {
+                console.error('预警服务错误:', error);
+                updateStatus('预警服务异常', false);
+            };
+
+            alertWs.onclose = () => {
+                console.log('预警服务断开，3秒后重连...');
+                updateStatus('预警服务断开', false);
+                setTimeout(connectAlerts, 3000);
+            };
+        }
+
+        // 连接视频 WebSocket
+        function connectVideo() {
+            console.log('连接视频流...');
+            videoWs = new WebSocket(WS_VIDEO_URL);
+            videoWs.binaryType = 'arraybuffer';
+
+            const canvas = document.getElementById('videoCanvas');
+            const ctx = canvas.getContext('2d');
+            const placeholder = document.getElementById('videoPlaceholder');
+
+            videoWs.onopen = () => {
+                console.log('✅ 视频流已连接');
+                updateStatus('视频流已连接', true);
+            };
+
+            videoWs.onmessage = (event) => {
+                frameCount++;
+                fpsCounter++;
+                document.getElementById('frameCount').textContent = frameCount;
+
+                // 隐藏占位符
+                if (placeholder.style.display !== 'none') {
+                    placeholder.style.display = 'none';
+                    canvas.style.display = 'block';
+                }
+
+                // 将二进制数据转换为图像
+                const blob = new Blob([event.data], { type: 'image/jpeg' });
+                const url = URL.createObjectURL(blob);
+                const img = new Image();
+                
+                img.onload = () => {
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    ctx.drawImage(img, 0, 0);
+                    URL.revokeObjectURL(url);
+                };
+                
+                img.src = url;
+            };
+
+            videoWs.onerror = (error) => {
+                console.error('视频流错误:', error);
+                updateStatus('视频流异常', false);
+            };
+
+            videoWs.onclose = () => {
+                console.log('视频流断开，3秒后重连...');
+                updateStatus('视频流断开', false);
+                placeholder.style.display = 'flex';
+                canvas.style.display = 'none';
+                setTimeout(connectVideo, 3000);
+            };
+        }
+
+        // 添加预警到列表
+        function addAlert(data) {
+            const alertList = document.getElementById('alertList');
+            const alertDiv = document.createElement('div');
+            
+            // 判断告警级别
+            const isAlert = data.alert && data.alert !== '无异常' && !data.alert.includes('无异常');
+            const alertClass = isAlert ? 'alert-item' : 'alert-item info';
+            const badgeColor = isAlert ? '#ff6b6b' : '#2196f3';
+            const badgeText = isAlert ? '异常' : 'INFO';
+            
+            if (isAlert) {
+                alertCount++;
+                document.getElementById('alertCount').textContent = alertCount;
+                analysisCount++;
+                document.getElementById('analysisCount').textContent = analysisCount;
+                
+                // 如果有视频文件，添加到异常视频列表
+                if (data.video_file_name) {
+                    addAlertVideo(data);
+                }
+            }
+            
+            const time = new Date(data.timestamp).toLocaleString('zh-CN', {
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            
+            let content = data.alert || '监控内容分析完成';
+            // 移除HTML标签
+            content = content.replace(/<[^>]*>/g, '');
+            
+            alertDiv.className = alertClass;
+            alertDiv.innerHTML = `
+                <div class="alert-time">${time}</div>
+                <div class="alert-content">
+                    <span class="alert-badge" style="background:${badgeColor}">${badgeText}</span>
+                    ${content}
+                </div>
+            `;
+            
+            alertList.insertBefore(alertDiv, alertList.firstChild);
+            
+            // 限制列表长度
+            while (alertList.children.length > 50) {
+                alertList.removeChild(alertList.lastChild);
+            }
+        }
+        
+        // 添加异常视频片段
+        function addAlertVideo(data) {
+            const videoList = document.getElementById('alertVideoList');
+            
+            // 移除“暂无视频”提示
+            const noVideos = videoList.querySelector('.no-alert-videos');
+            if (noVideos) {
+                noVideos.remove();
+            }
+            
+            const videoItem = document.createElement('div');
+            videoItem.className = 'alert-video-item';
+            
+            const time = new Date(data.timestamp).toLocaleString('zh-CN', {
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            
+            const videoUrl = `video_warning/${data.video_file_name}`;
+            
+            videoItem.innerHTML = `
+                <video controls preload="metadata">
+                    <source src="${videoUrl}" type="video/mp4">
+                    浏览器不支持视频播放
+                </video>
+                <div class="alert-video-info">
+                    <span class="alert-video-time">${time}</span>
+                    <br>
+                    <span>${data.video_file_name}</span>
+                </div>
+            `;
+            
+            // 点击高亮
+            videoItem.addEventListener('click', function() {
+                document.querySelectorAll('.alert-video-item').forEach(item => {
+                    item.classList.remove('active');
+                });
+                this.classList.add('active');
+            });
+            
+            videoList.insertBefore(videoItem, videoList.firstChild);
+            
+            // 限制视频列表长度
+            while (videoList.children.length > 20) {
+                videoList.removeChild(videoList.lastChild);
+            }
+        }
+
+        // 发送消息（RAG问答）
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            const chatMessages = document.getElementById('chatMessages');
+            const sendBtn = document.getElementById('sendBtn');
+            
+            // 添加用户消息
+            const userMsg = document.createElement('div');
+            userMsg.className = 'message user';
+            userMsg.innerHTML = `<div class="message-bubble">${message}</div>`;
+            chatMessages.appendChild(userMsg);
+            
+            input.value = '';
+            sendBtn.disabled = true;
+            sendBtn.innerHTML = '<span class="loading"></span>';
+            
+            // 滚动到底部
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            
+            // 调用RAG接口
+            fetch('http://localhost:16532/api/rag/query', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({question: message, top_k: 3})
+            })
+            .then(res => res.json())
+            .then(data => {
+                const assistantMsg = document.createElement('div');
+                assistantMsg.className = 'message assistant';
+                
+                let sourcesHtml = '';
+                if (data.sources && data.sources.length > 0) {
+                    sourcesHtml = '<div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.1); font-size:11px; color:#888;">';
+                    sourcesHtml += '📚 引用来源：<br>';
+                    data.sources.forEach((src, idx) => {
+                        sourcesHtml += `${idx+1}. ${src.timestamp} (相似度${(src.similarity*100).toFixed(1)}%)<br>`;
+                    });
+                    sourcesHtml += `<br>数据库共${data.total_records}条记录</div>`;
+                }
+                
+                assistantMsg.innerHTML = `
+                    <div class="message-bubble">
+                        ${data.answer}${sourcesHtml}
+                    </div>
+                `;
+                chatMessages.appendChild(assistantMsg);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+                
+                sendBtn.disabled = false;
+                sendBtn.textContent = '发送';
+            })
+            .catch(error => {
+                console.error('RAG请求失败:', error);
+                const errorMsg = document.createElement('div');
+                errorMsg.className = 'message assistant';
+                errorMsg.innerHTML = `
+                    <div class="message-bubble" style="color:#ff6b6b;">
+                        ❌ 请求失败: ${error.message}<br>
+                        <span style="font-size:11px;">请确保后端服务正常运行且RAG功能已启用</span>
+                    </div>
+                `;
+                chatMessages.appendChild(errorMsg);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+                
+                sendBtn.disabled = false;
+                sendBtn.textContent = '发送';
+            });
+        }
+
+        // 更新状态指示
+        function updateStatus(text, isConnected) {
+            document.getElementById('statusText').textContent = text;
+            const dot = document.querySelector('.status-dot');
+            dot.style.background = isConnected ? '#4caf50' : '#f44336';
+        }
+
+        // 更新FPS显示
+        function updateFPS() {
+            setInterval(() => {
+                const fps = fpsCounter;
+                document.getElementById('fpsDisplay').textContent = fps;
+                fpsCounter = 0;
+            }, 1000);
+        }
+
+        // 更新运行时长
+        function startUptimeCounter() {
+            setInterval(() => {
+                const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                const hours = String(Math.floor(elapsed / 3600)).padStart(2, '0');
+                const minutes = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
+                const seconds = String(elapsed % 60).padStart(2, '0');
+                document.getElementById('uptime').textContent = `${hours}:${minutes}:${seconds}`;
+            }, 1000);
+        }
+
+        // 页面关闭时清理
+        window.addEventListener('beforeunload', () => {
+            if (alertWs) alertWs.close();
+            if (videoWs) videoWs.close();
+        });
+    </script>
+</body>
+</html>
